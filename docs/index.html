@@ -94,6 +94,12 @@ footer p{position:relative;max-width:75ch;margin:0 0 10px;font-size:15px;color:#
 .rows,.np,#chart{animation:fade .6s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}}
+.best.w{margin-bottom:26px}
+.ir .pr small{display:block;font-family:Jost,sans-serif;font-size:13px;color:var(--taupe)}
+.dv{font-size:13px;padding:1px 10px;border-radius:99px;white-space:nowrap}
+.dv.lo{color:var(--rose);background:#f8ede4}.dv.hi{color:var(--mute);background:var(--track)}
+.fx{font-size:14px;color:var(--mute);margin:18px 0 0}
+#world .glass{animation-delay:.12s}
 </style>
 </head>
 <body>
@@ -132,6 +138,25 @@ footer p{position:relative;max-width:75ch;margin:0 0 10px;font-size:15px;color:#
     </div>
     <div class="rows" id="rows"></div>
     <div class="np" id="np"></div>
+  </div>
+</section>
+
+<section class="band" id="world">
+  <div class="in glass">
+    <h2><span lang="en">Around the world</span><span lang="th">ราคาในต่างประเทศ</span></h2>
+    <p class="lead"><span lang="en">The same bottle bought abroad: Dior's own price in each country plus big beauty shops, department stores, pharmacies and duty free. Prices are in local currency, converted to baht and compared with Dior Thailand's price. Shipping, import duty and card fees are not included.</span><span lang="th">ขวดเดียวกันเมื่อซื้อในต่างประเทศ: ราคาของ Dior ในแต่ละประเทศ รวมถึงร้านบิวตี้รายใหญ่ ห้างสรรพสินค้า ร้านขายยา และดิวตี้ฟรี แสดงเป็นสกุลเงินท้องถิ่น แปลงเป็นบาท และเทียบกับราคาของ Dior ประเทศไทย ยังไม่รวมค่าส่ง ภาษีนำเข้า และค่าธรรมเนียมบัตร</span></p>
+    <div class="best w">
+      <div class="lo"><small><span lang="en">Cheapest abroad, tax included</span><span lang="th">ถูกที่สุดในต่างประเทศ รวมภาษี</span></small><b id="w-lo">—</b><span id="w-lo-s"></span><span class="pml" id="w-lo-m"></span></div>
+      <div><small><span lang="en">Thailand, Dior price</span><span lang="th">ประเทศไทย ราคา Dior</span></small><b id="w-th">—</b><span id="w-th-s"></span><span class="pml" id="w-th-m"></span></div>
+    </div>
+    <div class="chips" role="group" aria-label="Filter">
+      <button type="button" id="g-all" aria-pressed="true"><span lang="en">All sellers</span><span lang="th">ทุกร้าน</span></button>
+      <button type="button" id="g-brand" aria-pressed="false"><span lang="en">Dior's own price</span><span lang="th">ราคาของ Dior</span></button>
+      <button type="button" id="g-shop" aria-pressed="false"><span lang="en">Shops and duty free</span><span lang="th">ร้านค้าและดิวตี้ฟรี</span></button>
+    </div>
+    <div class="rows" id="wrows"></div>
+    <div class="np" id="wnp"></div>
+    <p class="fx" id="wfx"></p>
   </div>
 </section>
 
@@ -231,7 +256,41 @@ function render(){
   $('stamp').textContent=dates.length?t('Last checked ','ตรวจสอบล่าสุด ')+fd(dates[dates.length-1])+t(' · prices include VAT',' · ราคารวม VAT แล้ว'):t('No checks saved yet.','ยังไม่มีการตรวจสอบ');
   $('shops').innerHTML=SHOPS.map(x=>`<div><b>${esc(L==='th'?x[1]:x[0])}</b><span>${esc(L==='th'?x[3]:x[2])}</span></div>`).join('');
   draw();
+  world();
 }
+const CC={US:['United States','สหรัฐอเมริกา'],EU:['Eurozone: France, Germany, Italy, Spain','ยูโรโซน: ฝรั่งเศส เยอรมนี อิตาลี สเปน'],GB:['United Kingdom','สหราชอาณาจักร'],JP:['Japan','ญี่ปุ่น'],KR:['South Korea','เกาหลีใต้'],SG:['Singapore','สิงคโปร์'],HK:['Hong Kong','ฮ่องกง'],AU:['Australia','ออสเตรเลีย'],AE:['United Arab Emirates','สหรัฐอาหรับเอมิเรตส์'],CA:['Canada','แคนาดา'],MY:['Malaysia','มาเลเซีย'],TW:['Taiwan','ไต้หวัน'],PL:['Poland','โปแลนด์'],DE:['Germany','เยอรมนี']};
+const TY={brand:['Dior','Dior'],online:['Online shop','ร้านออนไลน์'],retail:['Shop chain, online and stores','ร้านค้าปลีก ออนไลน์และหน้าร้าน'],dept:['Department store','ห้างสรรพสินค้า'],dutyfree:['Duty free','ดิวตี้ฟรี']};
+let W={items:[],rates:{}},G='all';
+const loc=(n,c)=>{try{return new Intl.NumberFormat(L==='th'?'th-TH':'en-GB',{style:'currency',currency:c,maximumFractionDigits:n%1?2:0}).format(n)}catch(e){return c+' '+n}};
+function world(){
+  const th=(()=>{const h=all.filter(r=>r.store==='dior'&&sz(r)===Z&&typeof r.price==='number').sort((a,b)=>String(a.date).localeCompare(String(b.date)));return h.length?h[h.length-1].price:null})();
+  const its=(W.items||[]).filter(x=>x&&Number(x.size)===Z);
+  const rate=c=>Number((W.rates||{})[c])||0;
+  const priced=its.filter(x=>typeof x.price==='number'&&rate(x.cur)).map(x=>({...x,thb:x.price*rate(x.cur)}));
+  const pass=x=>G==='all'||(G==='brand'&&x.type==='brand')||(G==='shop'&&x.type!=='brand');
+  const vis=priced.filter(pass).sort((a,b)=>a.thb-b.thb);
+  const max=Math.max(1,th||0,...priced.map(x=>x.thb));
+  const nm=x=>t((CC[x.cc]||[x.cc])[0],(CC[x.cc]||[x.cc,x.cc])[1]);
+  $('wrows').innerHTML=vis.length?vis.map(x=>{
+    const st=ST[x.status]||ST.rep,ty=TY[x.type]||TY.online,note=t(x.note_en,x.note_th);
+    const d=th?Math.round((x.thb/th-1)*100):null;
+    const dv=d==null?'':`<span class="dv ${d<0?'lo':'hi'}">${d<0?'−':'+'}${Math.abs(d)}% ${t('vs Thailand','เทียบไทย')}</span>`;
+    const name=`${esc(nm(x))} · ${esc(x.seller)}`;
+    return `<div class="row ir"><div class="nm">${okUrl(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${name}</a>`:name}
+      <div class="meta"><span class="tag ${x.auth?'':'un'}">${x.auth?t('Authorized','ได้รับอนุญาต'):t('Unofficial','ไม่เป็นทางการ')}</span><span class="tag">${esc(t(ty[0],ty[1]))}</span>${x.tax==='excl'?`<span class="tag">${t('Before sales tax','ยังไม่รวมภาษีขาย')}</span>`:''}<span class="tag ${x.status==='ok'?'st-ok':''}">${esc(t(st[0],st[1]))} · ${esc(fd(x.date))}</span>${dv}</div></div>
+      <div class="track"><div class="fill ${x.auth?'':'un'}" style="width:${(x.thb/max*100).toFixed(1)}%"></div></div>
+      <div class="pr">${baht(x.thb)}<small>${esc(loc(x.price,x.cur))}${typeof x.was==='number'?` · <s style="display:inline">${esc(loc(x.was,x.cur))}</s>`:''}</small></div>
+      ${note?`<div class="note">${esc(note)}</div>`:''}</div>`}).join(''):`<p class="empty">${its.length?t('No priced sellers match this filter.','ไม่มีร้านที่ตรงกับตัวกรองนี้'):t('No international prices saved yet.','ยังไม่มีราคาต่างประเทศ')}</p>`;
+  const un=its.filter(x=>!(typeof x.price==='number')).filter(pass);
+  $('wnp').innerHTML=un.map(x=>{const st=ST[x.status]||ST.unk,note=t(x.note_en,x.note_th);return `<div><b>${esc(nm(x))} · ${esc(x.seller)}</b><p>${esc(t(st[0],st[1]))}${note?' — '+esc(note):''}</p></div>`}).join('');
+  const lo=priced.filter(x=>x.tax!=='excl').sort((a,b)=>a.thb-b.thb)[0];
+  $('w-lo').textContent=lo?baht(lo.thb):'—';$('w-lo-s').textContent=lo?nm(lo)+' · '+lo.seller:'';
+  $('w-lo-m').textContent=lo?loc(lo.price,lo.cur)+(th?' · '+(lo.thb<th?t('saves ','ประหยัด ')+baht(th-lo.thb):t('costs ','แพงกว่า ')+baht(lo.thb-th)):''):'';
+  $('w-th').textContent=th?baht(th):'—';$('w-th-s').textContent=th?t('Dior Thailand, incl. VAT','Dior ประเทศไทย รวม VAT'):'';$('w-th-m').textContent=th?'฿'+(th/Z).toFixed(1)+t(' per ml',' ต่อ มล.'):'';
+  $('wfx').textContent=W.rates_date?t(`Baht values use exchange rates of ${fd(W.rates_date)} (European Central Bank). Prices include local VAT or GST unless marked “before sales tax”. Travellers bringing perfume back to Thailand can usually carry personal items worth up to ฿20,000 duty free.`,`ค่าเงินบาทคำนวณจากอัตราแลกเปลี่ยนวันที่ ${fd(W.rates_date)} (ธนาคารกลางยุโรป) ราคารวม VAT หรือ GST ของประเทศนั้นแล้ว เว้นแต่ระบุว่า “ยังไม่รวมภาษีขาย” ผู้เดินทางที่นำน้ำหอมกลับเข้าไทยมักนำของใช้ส่วนตัวมูลค่าไม่เกิน ฿20,000 เข้ามาได้โดยไม่เสียภาษี`):'';
+}
+for(const g of ['all','brand','shop'])$('g-'+g).onclick=()=>{G=g;for(const k of ['all','brand','shop'])$('g-'+k).setAttribute('aria-pressed',k===g);world()};
+fetch('intl.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j==='object'&&Array.isArray(j.items)){W=j;world()}}).catch(()=>{});
 const svg=$('chart');
 function draw(){
   const W=svg.clientWidth||600,H=svg.clientHeight||320,pl=64,pr=140,pt=16,pb=34;
